@@ -1,0 +1,83 @@
+name: Аудит студенческого PR (Темы 01-12)
+
+on:
+  pull_request:
+    branches: [ main, master ]
+
+permissions:
+  contents: read
+
+jobs:
+  validate-pr:
+    name: Проверка структуры и чистоты кода
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Клонирование репозитория
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Запуск аудита
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          python3 - << 'EOF'
+          import os, re, subprocess, sys
+
+          base_sha = os.environ["BASE_SHA"]
+          head_sha = os.environ["HEAD_SHA"]
+
+          diff_cmd = ["git", "diff", "--name-only", "--diff-filter=ACMRT", f"{base_sha}...{head_sha}"]
+          changed_files = subprocess.check_output(diff_cmd, text=True).strip().splitlines()
+
+          if not changed_files:
+              print("❌ Ошибка: в Pull Request нет изменённых файлов.")
+              sys.exit(1)
+
+          errors = []
+          target_scopes = set()
+
+          for f in changed_files:
+              parts = f.split("/")
+              if len(parts) < 3 or not parts[0].startswith("practice-") or parts[1] in ("starter", ".github"):
+                  errors.append(f"🚫 Неверный путь `{f}`. Работайте строго внутри `practice-XX-.../Фамилия_Имя_ППОИС2609/`.")
+              else:
+                  target_scopes.add((parts[0], f"{parts[0]}/{parts[1]}"))
+
+          if len(target_scopes) > 1:
+              scopes_str = ", ".join(s[1] for s in target_scopes)
+              errors.append(f"🚫 В одном PR затронуто несколько папок или практик: {scopes_str}. Сдавайте каждую практику отдельным PR.")
+
+          for practice_dir, student_path in target_scopes:
+              is_react = practice_dir.startswith(("practice-10", "practice-11", "practice-12"))
+              req_files = ["README.md", "package.json"] if is_react else ["index.html", "style.css", "script.js", "README.md"]
+              for req in req_files:
+                  full_req = os.path.join(student_path, req)
+                  if not os.path.isfile(full_req):
+                      errors.append(f"📁 Отсутствует обязательный файл: `{full_req}`.")
+              if is_react and not os.path.isdir(os.path.join(student_path, "src")):
+                  errors.append(f"📁 Для React-проекта обязательна папка `{student_path}/src/`.")
+
+          forbidden = [
+              (r"\bvar\s+", "Устаревшее `var`. Используйте `const` или `let`."),
+              (r"document\.write\s*\(", "Запрещён `document.write()`. Используйте `textContent` или создание узлов DOM."),
+              (r"\bonclick\s*=", "Запрещён inline `onclick=`. Используйте `addEventListener` (или `onClick` в JSX)."),
+              (r"\.innerHTML\s*=", "Небезопасный `.innerHTML =`. Используйте `.textContent =` для защиты от XSS.")
+          ]
+
+          for f in changed_files:
+              if f.endswith((".html", ".js", ".jsx")) and "/starter/" not in f and os.path.isfile(f):
+                  with open(f, "r", encoding="utf-8", errors="ignore") as fp:
+                      for idx, line in enumerate(fp, 1):
+                          code_only = line.split("//")[0] if f.endswith((".js", ".jsx")) else line
+                          for pattern, msg in forbidden:
+                              if re.search(pattern, code_only):
+                                  errors.append(f"⚠️ `{f}` (строка {idx}): {msg}")
+
+          if errors:
+              print("❌ АВТОПРОВЕРКА НЕ ПРОЙДЕНА:\n" + "\n".join(errors))
+              sys.exit(1)
+          print("✅ Все проверки структуры, файлов и чистоты кода пройдены!")
+          EOF
