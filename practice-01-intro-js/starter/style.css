@@ -1,24 +1,2 @@
-body {
-  margin: 0;
-  font-family: system-ui, -apple-system, sans-serif;
-  background-color: #ffffff;
-  color: #111111;
-  transition: background-color 0.2s ease, color 0.2s ease;
-}
-
-body.dark-theme {
-  background-color: #121212;
-  color: #eeeeee;
-}
-
-.container {
-  max-width: 600px;
-  margin: 40px auto;
-  padding: 0 16px;
-}
-
-button {
-  padding: 10px 16px;
-  font-size: 16px;
-  cursor: pointer;
-}
+body { background: #fff; color: #111; font-family: sans-serif; }
+body.dark-theme { background: #121212; color: #eee; }
