@@ -2,7 +2,7 @@ name: Аудит студенческого PR (Темы 01-12)
 
 on:
   pull_request:
-    branches: [ main, master ]
+    branches: [main, master]
 
 permissions:
   contents: read
@@ -29,7 +29,7 @@ jobs:
           base_sha = os.environ["BASE_SHA"]
           head_sha = os.environ["HEAD_SHA"]
 
-          diff_cmd = ["git", "diff", "--name-only", "--diff-filter=ACMRT", f"{base_sha}...{head_sha}"]
+          diff_cmd = ["git", "-c", "core.quotepath=false", "diff", "--name-only", "--diff-filter=ACMRT", f"{base_sha}...{head_sha}"]
           changed_files = subprocess.check_output(diff_cmd, text=True).strip().splitlines()
 
           if not changed_files:
